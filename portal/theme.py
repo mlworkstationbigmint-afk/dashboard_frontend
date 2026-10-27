@@ -88,6 +88,7 @@ ROLE_PROFILES = {
     "Adani": {
         "cobrand_logo": "adani_logo.png",
         "cobrand_label": "adani",
+        "pages": ALL_PAGES + ["Sentiment Meter"],
     },
     "Analyst": {                         # internal BigMint view (no client co-brand)
         "cobrand_logo": None,
@@ -96,6 +97,7 @@ ROLE_PROFILES = {
     "Admin": {                           # internal BigMint view (Admin tab added in top_nav)
         "cobrand_logo": None,
         "cobrand_label": "",
+        "pages": ALL_PAGES + ["Sentiment Meter"],
     },
 }
 

@@ -33,7 +33,7 @@ FF_NAME = "forecast_forward.xlsx"
 LANDED_NAME = "landed_costs.xlsx"                  # weekly India duty-paid landed cost (Rebar/HRC sheets)
 SENTIMENT_REL = "sentiment/hrc_sentiment_meter.json"   # admin Sentiment tab (hrc_sentiment.py export_meter)
 # Accuracy tables keyed by FORECAST HORIZON (weeks ahead). 1 = the original next-week table
-# (Table_11); 4/8/12 are the back-tested longer-horizon runs. All 11 products in every one.
+# (Table_11); 4/8/12 are the back-tested longer-horizon runs. All 13 products in every one.
 ACC_FILES = {1:  "Accuracy_Table_11.xlsx",
              4:  "Accuracy_Table_11_4W.xlsx",
              8:  "Accuracy_Table_11_8W.xlsx",
@@ -162,6 +162,8 @@ STEEL_PRODUCTS = {
     "Rebar BF Mundra":       {"ff": "REBAR BF MUNDRA",     "acc": "REBAR BF MUNDRA"},
     "Rebar IF Mundra":       {"ff": "REBAR IF MUNDRA",     "acc": "REBAR IF MUNDRA"},
     "Structure Mundra":      {"ff": "STRUCTURE MUNDRA",    "acc": "STRUCTURE MUNDRA"},
+    "Rebar BF Chennai":      {"ff": "REBAR BF CHENNAI",    "acc": "REBAR BF CHENNAI"},
+    "Rebar IF Chennai":      {"ff": "REBAR IF CHENNAI",    "acc": "REBAR IF CHENNAI"},
 }
 
 

@@ -427,14 +427,14 @@ NAV = [
     ("Performance Dashboard", "Performance", "insights"),
     ("Calculators", "Scenario Simulation", "calculate"),
     ("Methodology", "Methodology", "schema"),
+    ("Sentiment Meter", "Sentiment", "speed"),          # only roles whose profile lists it (Adani, Admin)
 ]
 
 
 def top_nav():
     allowed = set(theme.profile_for(user.get("role"))["pages"])   # role-visible pages
     items = [it for it in NAV if it[0] in allowed]
-    if user.get("role") == "Admin":                       # Sentiment + Admin tabs are admin-only
-        items.append(("Sentiment Meter", "Sentiment", "speed"))
+    if user.get("role") == "Admin":                       # Admin tab is admin-only
         items.append(("Admin", "Admin", "admin_panel_settings"))
     widths = [1] * len(items)                             # equal-width buttons -> equal gaps, centred
     cols = st.columns(widths)
@@ -1185,6 +1185,8 @@ FORECAST_LOCATION_LABELS = {
     "Rebar BF Mundra":       "Rebar Mundra BF - 12-32mm Fe500D",
     "Rebar IF Mundra":       "Rebar Mundra IF - 12-32mm Fe500",
     "Structure Mundra":      "Structure Angle Mundra - 150x150 IF Route",
+    "Rebar BF Chennai":      "Rebar, Exy-Chennai, India, IS 1786 Fe 500D,12-32mm, BF Route",
+    "Rebar IF Chennai":      "Rebar, Exw-Chennai, India, Fe 500, IS 1786,12-25mm, IF Route",
 }
 
 
@@ -2159,7 +2161,7 @@ def page_methodology():
 
 
 # ---------------------------------------------------------------------------
-# SENTIMENT METER (admin-only, testing — data from dl.load_sentiment_meter())
+# SENTIMENT METER (Adani + Admin roles — data from dl.load_sentiment_meter())
 # ---------------------------------------------------------------------------
 SENT_COLORS = {"Positive": theme.SUCCESS, "Negative": theme.DANGER, "Neutral/Stable": "#94A3B8", "Neutral": "#94A3B8"}
 
@@ -2285,8 +2287,8 @@ def _headline_list(items, title, color):
 
 
 def page_sentiment():
-    if user["role"] != "Admin":
-        st.error("This page is for admins only.")
+    if "Sentiment Meter" not in theme.profile_for(user["role"])["pages"]:
+        st.error("This page is not enabled for your role.")
         theme.footer()
         return
     data = dl.load_sentiment_meter()
@@ -2346,7 +2348,7 @@ PAGES = {
 # e.g. a stale st.session_state.page after a role change). Home is in every profile.
 _allowed_pages = set(theme.profile_for(user.get("role"))["pages"])
 if user.get("role") == "Admin":
-    _allowed_pages.update(("Admin", "Sentiment Meter"))
+    _allowed_pages.add("Admin")
 if st.session_state.page not in _allowed_pages:
     st.session_state.page = "Home"
 PAGES.get(st.session_state.page, page_home)()
