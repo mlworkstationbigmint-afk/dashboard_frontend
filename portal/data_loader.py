@@ -32,6 +32,7 @@ PORTAL_DIR = os.path.dirname(os.path.abspath(__file__))              # <repo>/po
 FF_NAME = "forecast_forward.xlsx"
 LANDED_NAME = "landed_costs.xlsx"                  # weekly India duty-paid landed cost (Rebar/HRC sheets)
 SENTIMENT_REL = "sentiment/hrc_sentiment_meter.json"   # admin Sentiment tab (hrc_sentiment.py export_meter)
+EVENTS_REL = "events/india_steel_events.xlsx"           # Historical Events tab (event-impact workbook)
 # Accuracy tables keyed by FORECAST HORIZON (weeks ahead). 1 = the original next-week table
 # (Table_11); 4/8/12 are the back-tested longer-horizon runs. All 13 products in every one.
 ACC_FILES = {1:  "Accuracy_Table_11.xlsx",
@@ -90,7 +91,8 @@ def _fetch_private_data_dir(owner: str, repo: str, ref: str, token: str, sha: st
             (f"accuracy_tables/{LANDED_NAME}", True),
             *[(f"accuracy_tables/{fn}", w == 1) for w, fn in ACC_FILES.items()],
             ("calculators/HRC.csv", True),
-            (SENTIMENT_REL, False))           # admin Sentiment tab; optional
+            (SENTIMENT_REL, False),           # admin Sentiment tab; optional
+            (EVENTS_REL, False))              # Historical Events tab; optional
     for rel, required in rels:
         url = f"https://api.github.com/repos/{owner}/{repo}/contents/{quote(rel)}?ref={at}"
         resp = requests.get(url, headers=headers, timeout=30)
@@ -629,6 +631,30 @@ def load_sentiment_meter():
     """{'market','year','net_threshold','last_news','weeks':[...],'articles':{week_start:[...]}} or None."""
     p = os.path.join(_data_root(), SENTIMENT_REL.replace("/", os.sep))
     return _read_sentiment(p, _mtime(p)) if os.path.exists(p) else None
+
+
+
+# --- Historical Events tab ------------------------------------------------------------------------
+# The India Steel Event Impact workbook: only its two raw sheets are read; every view the workbook
+# builds with formulas (scorecard, explorer, event chart) is recomputed in app.page_events.
+@st.cache_data(show_spinner=False)
+def _read_events(path: str, mtime: float):
+    ev = pd.read_excel(path, sheet_name="Event Database", header=3)
+    ev = ev[ev["Event ID"].astype(str).str.match(r"EV\d+")].reset_index(drop=True)
+    px = pd.read_excel(path, sheet_name="Price Series", header=3,
+                       usecols=["Date", "HRC", "HR Plate", "Rebar", "IF Structure", "BF Structure"])
+    px["Date"] = pd.to_datetime(px["Date"], errors="coerce")
+    return ev, px.dropna(subset=["Date"]).reset_index(drop=True)
+
+
+def load_events():
+    """(events_df, weekly_prices_df) or None when the workbook isn't in the data repo."""
+    # ponytail: sibling ../dashboard-data fallback lets local dev see the file before it's pushed
+    for root in (_data_root(), os.path.join(os.path.dirname(BASE), "dashboard-data")):
+        p = os.path.join(root, EVENTS_REL.replace("/", os.sep))
+        if os.path.exists(p):
+            return _read_events(p, _mtime(p))
+    return None
 
 
 if __name__ == "__main__":

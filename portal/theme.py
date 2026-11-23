@@ -70,7 +70,7 @@ def _adani_logo_html(height: int = 26) -> str:
 # assets/, add an entry below, then set commodity access + tag analyst calls
 # from the Admin tab. cobrand_logo=None hides the co-brand chip (BigMint-only).
 ALL_PAGES = ["Home", "Price Forecasting", "Analyst Calls",
-             "Performance Dashboard", "Calculators", "Methodology"]
+             "Performance Dashboard", "Calculators", "Methodology", "Historical Events"]
 
 DEFAULT_PROFILE = {
     "cobrand_logo": "adani_logo.png",   # white chip logo in the topbar (None => no chip)

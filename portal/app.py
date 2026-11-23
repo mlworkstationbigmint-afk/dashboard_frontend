@@ -427,6 +427,7 @@ NAV = [
     ("Performance Dashboard", "Performance", "insights"),
     ("Calculators", "Scenario Simulation", "calculate"),
     ("Methodology", "Methodology", "schema"),
+    ("Historical Events", "Historical events", "history"),
     ("Sentiment Meter", "Sentiment", "speed"),          # only roles whose profile lists it (Adani, Admin)
 ]
 
@@ -2332,6 +2333,139 @@ def page_sentiment():
 
 
 # ---------------------------------------------------------------------------
+# HISTORICAL EVENTS (India Steel Event Impact workbook, data repo events/)
+# ---------------------------------------------------------------------------
+EV_PRODUCTS = ["HRC", "HR Plate", "Rebar", "IF Structure", "BF Structure"]
+EV_COLORS = {"Positive": theme.SUCCESS, "Negative": theme.DANGER, "Neutral/Mixed": theme.NEUTRAL}
+
+
+def _ev_scorecard(ev):
+    """(avg 4-wk % change by driver x product, directional hit rate by product) — the workbook's
+    Impact Scorecard. A call is a hit when a "...Positive"/"...Negative" product call (incl. e.g.
+    "Strongly Positive") moved with that sign; same suffix match as the workbook's COUNTIFS."""
+    sc = ev.groupby("Supply/Demand/Policy/Global").agg(
+        **{"# events": ("Event ID", "count")}, **{p: (f"{p} % Change", "mean") for p in EV_PRODUCTS})
+    rows = []
+    for p in EV_PRODUCTS:
+        call, chg = ev[f"{p} Affected"].astype(str), ev[f"{p} % Change"]
+        pos, neg = call.str.endswith("Positive"), call.str.endswith("Negative")
+        d = (pos | neg) & chg.notna()
+        rows.append({"Product": p, "Directional calls": int(d.sum()),
+                     "Moved as expected": int(((pos & (chg > 0)) | (neg & (chg < 0))).sum())})
+    hit = pd.DataFrame(rows)
+    hit.loc[len(hit)] = ["All products", hit["Directional calls"].sum(), hit["Moved as expected"].sum()]
+    hit["Hit rate"] = hit["Moved as expected"] / hit["Directional calls"].where(hit["Directional calls"] > 0)
+    return sc.rename_axis("Driver").reset_index(), hit
+
+
+def page_events():
+    import plotly.graph_objects as go
+    data = dl.load_events()
+    if data is None:
+        st.info(f"No event data found (`{dl.EVENTS_REL}` in the data repo).", icon=":material/info:")
+        theme.footer()
+        return
+    ev, px = data
+    st.markdown("## Historical events — India steel price impact")
+    st.caption(f"Weekly Mumbai-basis prices, {px.Date.min():%b %Y} – {px.Date.max():%b %Y}, with {len(ev)} "
+               "market events mapped to the price response (4-week window after each event). Source: BigMint.")
+    tiles = [("Events mapped", str(len(ev)), f"since {ev['Event Date'].min():%Y}", "notes"),
+             ("Critical events", str(int((ev["Event Significance"] == "Critical").sum())), "highest significance", "target"),
+             ("Weekly observations", f"{len(px):,}", "Mumbai basis", "clock"),
+             ("Latest price week", f"{px.Date.max():%d %b %Y}", "", "calendar")]
+    for col, (l, v, s, i) in zip(st.columns(4), tiles):
+        col.markdown(theme.kpi_card(l, v, s, theme.icon(i)), unsafe_allow_html=True)
+
+    # --- price chart with event markers --------------------------------------------------------
+    st.write("")
+    theme.section_title("Price history with market events", theme.icon("trending"))
+    c1, c2 = st.columns([1, 2])
+    prod = c1.selectbox("Product", EV_PRODUCTS, key="ev_prod")
+    show = c2.segmented_control("Show events", ["All", "Positive", "Negative", "Neutral/Mixed"],
+                                default="All", key="ev_show") or "All"
+    s = px[["Date", prod]].dropna()
+    sel = ev if show == "All" else ev[ev["Expected Price Impact"] == show]
+    fig = go.Figure(go.Scatter(x=s.Date, y=s[prod], name=prod, mode="lines",
+                               line=dict(color=theme.PRIMARY, width=2),
+                               hovertemplate="%{x|%d %b %Y}<br>INR %{y:,.0f}/t<extra></extra>"))
+    for _, r in sel[sel["Event Significance"] == "Critical"].iterrows():   # shade Critical event windows
+        if pd.notna(r["Event End Date"]):
+            fig.add_vrect(x0=r["Event Date"], x1=r["Event End Date"], fillcolor=theme.ACCENT,
+                          opacity=0.07, line_width=0, layer="below")
+    for imp, g in sel.groupby("Expected Price Impact"):
+        i = s.Date.searchsorted(g["Event Date"].to_numpy()).clip(max=len(s) - 1)   # first week on/after the event
+        fig.add_trace(go.Scatter(
+            x=g["Event Date"], y=s[prod].to_numpy()[i], mode="markers", name=imp,
+            marker=dict(size=11, color=EV_COLORS.get(imp, theme.NEUTRAL), line=dict(color="white", width=1.5)),
+            customdata=g[["Event ID", "Event Sub-Type", "Event Significance", f"{prod} % Change"]].to_numpy(),
+            hovertemplate="<b>%{customdata[0]}</b> · %{x|%d %b %Y}<br>%{customdata[1]}"
+                          "<br>Significance: %{customdata[2]} · 4-wk move %{customdata[3]:+.1%}<extra></extra>"))
+    _style_fig(fig, height=460)
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    st.caption("Marker colour = expected price impact; shaded spans = Critical event windows. "
+               "Pick the event in the explorer below for the full story.")
+
+    # --- event explorer --------------------------------------------------------------------------
+    theme.section_title("Event explorer", theme.icon("notes"))
+    labels = (ev["Event ID"] + "  |  " + ev["Event Date"].dt.strftime("%b %Y") + "  |  " + ev["Event Sub-Type"]).tolist()
+    r = ev.iloc[labels.index(st.selectbox("Select event", labels, key="ev_pick"))]
+    end = f" → {r['Event End Date']:%d %b %Y}" if pd.notna(r["Event End Date"]) else ""
+    st.markdown(f"#### {html.escape(str(r['Event Type']))} — {html.escape(str(r['Event Sub-Type']))}")
+    st.caption(f"{r['Event ID']} · {r['Event Date']:%d %b %Y}{end} · Driver: {r['Supply/Demand/Policy/Global']} · "
+               f"{r['Geography']} · {r['Company/Organization']}")
+    st.write(r["Event Description"])
+    color = EV_COLORS.get(r["Expected Price Impact"], theme.NEUTRAL)
+    tiles = [("Expected impact", f"<span style='color:{color}'>{r['Expected Price Impact']}</span>"),
+             ("Significance", r["Event Significance"]), ("Magnitude", r["Impact Magnitude"]),
+             ("Confidence", r["Confidence Level"]), ("Response lag", r["Estimated Lag"])]
+    for col, (l, v) in zip(st.columns(5), tiles):
+        col.markdown(theme.kpi_card(l, str(v)), unsafe_allow_html=True)
+    st.write("")
+    imp = pd.DataFrame({"Product": EV_PRODUCTS,
+                        "Expected": [r[f"{p} Affected"] for p in EV_PRODUCTS],
+                        "Price before (INR/t)": [r[f"{p} Price Before"] for p in EV_PRODUCTS],
+                        "Price after (INR/t)": [r[f"{p} Price After"] for p in EV_PRODUCTS],
+                        "4-wk change %": [r[f"{p} % Change"] * 100 for p in EV_PRODUCTS]})
+    st.dataframe(imp, hide_index=True, width="stretch", column_config={
+        "Price before (INR/t)": st.column_config.NumberColumn(format="%,.0f"),
+        "Price after (INR/t)": st.column_config.NumberColumn(format="%,.0f"),
+        "4-wk change %": st.column_config.NumberColumn(format="%+.1f%%")})
+    st.markdown(f"**Measured response:** immediate {r['Immediate Impact']} · short-term {r['Short-Term Impact']} · "
+                f"medium-term {r['Medium-Term Impact']}")
+    st.markdown(f"**Evidence:** {r['Evidence Summary']}")
+    if isinstance(r["Notes"], str) and r["Notes"].strip():
+        st.caption(f"Note: {r['Notes']}")
+    if isinstance(r["Source URL"], str) and r["Source URL"].startswith("http"):
+        st.markdown(f"Source: [{r['Source']}]({r['Source URL']})")
+
+    # --- impact scorecard ------------------------------------------------------------------------
+    st.write("")
+    theme.section_title("Impact scorecard", theme.icon("target"))
+    sc, hit = _ev_scorecard(ev)
+    a, b = st.columns([1.7, 1], gap="large")
+    pct_color = lambda v: "" if pd.isna(v) else f"color:{theme.SUCCESS if v > 0 else theme.DANGER};font-weight:600"
+    with a:
+        st.caption("Average 4-week price change after an event, by primary driver")
+        st.dataframe(sc.style.format("{:+.1%}", subset=EV_PRODUCTS, na_rep="–").map(pct_color, subset=EV_PRODUCTS),
+                     hide_index=True, width="stretch")
+    with b:
+        st.caption("Did prices move the way we expected? (Positive/Negative calls)")
+        st.dataframe(hit.style.format({"Hit rate": "{:.0%}"}, na_rep="–"), hide_index=True, width="stretch")
+
+    # --- full event database ---------------------------------------------------------------------
+    st.write("")
+    theme.section_title("Event database", theme.icon("calendar"))
+    cols = ["Event ID", "Event Date", "Event Type", "Event Sub-Type", "Supply/Demand/Policy/Global",
+            "Geography", "Expected Price Impact", "Event Significance", "Impact Magnitude"]
+    tbl = ev[cols].rename(columns={"Supply/Demand/Policy/Global": "Driver"})
+    tbl["Event Date"] = tbl["Event Date"].dt.strftime("%Y-%m-%d")
+    for p in EV_PRODUCTS:
+        tbl[f"{p} 4-wk %"] = (ev[f"{p} % Change"] * 100).round(1)
+    grid.bm_grid(tbl, key="ev_db", page_size=25, height=620, fit=False)
+    theme.footer()
+
+
+# ---------------------------------------------------------------------------
 # DISPATCH
 # ---------------------------------------------------------------------------
 PAGES = {
@@ -2341,6 +2475,7 @@ PAGES = {
     "Performance Dashboard": page_performance,
     "Calculators": page_calculators,
     "Methodology": page_methodology,
+    "Historical Events": page_events,
     "Admin": page_admin,
     "Sentiment Meter": page_sentiment,
 }
