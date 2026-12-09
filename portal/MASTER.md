@@ -13,7 +13,7 @@ dashboard's existing forecast/accuracy files.
 ## Run
 ```bash
 # from the repo root (so .streamlit/config.toml + relative data paths resolve)
-cd C:\Users\Pc\Documents\Adani\dashboard_frontend
+cd C:\Users\Pc\OneDrive - BigMint Technologies Private Limited (1)\Documents\Adani\dashboard_frontend
 conda activate neuralforecast
 streamlit run portal/app.py
 ```
@@ -137,6 +137,10 @@ Mundra (added 2026-07-10): HRC Mundra · HR Plate Mundra · Rebar BF Mundra · R
 - **⚠ Streamlit 1.59 ONLY (react-aria) — no more baseweb (2026-07-18).** The app targets **streamlit 1.59.0** (pinned in root + `portal/requirements.txt`); the deployment runs it too. As of 2026-07-18 **all dead 1.58 `data-baseweb="…"` / `stBaseButton-…Active` selectors were removed** — the CSS keys ONLY on 1.59 markup. **Rule:** style via **Streamlit-owned markup** (testids like `[data-testid="stTabs"]` / `stTab` / `stSelectbox` / `stNumberInput`, `st-key-*` classes, `role=`/`aria-*` attributes, `.react-aria-*`). **Do NOT add `data-baseweb` selectors** — they no-op on 1.59. Inputs/dropdowns get their white-fill + single rounded orange border from the **app-wide `stSelectbox` / `stNumberInput` / `stTextInput` / `stTextArea` / `stDateInput` rules in `theme.py`** (colour-only border, never width — a forced width makes zero-width reset borders on outer wrappers show as a second box). See memory `streamlit-159-only`.
 
 ## Changelog
+### 2026-12-09 — Sentiment tab: HR Plate, Rebar, Structure
+- `page_sentiment()` gets a product segmented control (`sent_product`) and a location/route selectbox (`sent_loc_<product>`), driven by `SENT_PRODUCTS` (label -> commodity key from `forecast_pipeline/commodities.csv`). Rebar = BF Mumbai, IF Mumbai, BF Chennai, IF Chennai, IF Raipur, IF Durgapur, IF Delhi; HR Plate 5-10mm / 20-40mm; Structure 4 angles. HRC reads the file's top level; the others read `commodities[key]`. Week selectbox keyed per commodity (`sent_week_<key>`); locations with no scored weeks are hidden.
+- JSON comes from `forecast_pipeline` `python -m rationale.sentiment meter`, which now exports every registry commodity with scores (not only weekly-live). No prices in it, so the chart drops the price line and legend when no week has one.
+
 ### 2026-10-27 — Rebar BF Chennai + Rebar IF Chennai added (13 products)
 - `data_loader.STEEL_PRODUCTS` + `app.py` `FORECAST_LOCATION_LABELS`: **Rebar BF Chennai** ("Rebar, Exy-Chennai, India, IS 1786 Fe 500D,12-32mm, BF Route") and **Rebar IF Chennai** ("Rebar, Exw-Chennai, India, Fe 500, IS 1786,12-25mm, IF Route"). `_product_group` puts them in Rebar; the default location stays Rebar IF Mumbai. No `RATIONALES` entry yet (placeholder text shows), no landed-cost overlay.
 - Data (dashboard-data, written by `weekly_forecast_monday/update_dashboard.py`): new 7-col blocks `REBAR BF CHENNAI` / `REBAR IF CHENNAI` at the right end of all four accuracy tables (cols CA / CH), plus two sheets + two Summary rows in `forecast_forward.xlsx`. Actuals on every row from 2024-01-07; forecasts only where a real h-week-ahead forecast exists (cold-train cv from cutoff 2025-07-28, then warm-start forward_log) — 1W 64 rows from 2025-08-10, 4W 61 from 08-31, 8W 57 from 09-28, 12W 53 from 2025-10-26. Rows with no forecast are dropped by the performance page's `dropna(Actual, Forecast)` but still give the forecasting chart its actual history.

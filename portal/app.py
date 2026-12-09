@@ -2250,10 +2250,12 @@ def sentiment_chart(weeks, sel, t):
         customdata=[[w["week"], _short_range(w["start"], w["end"]), w["verdict"], w["count"]] for w in weeks],
         hovertemplate="Week %{customdata[0]} (%{customdata[1]})<br>Net %{y:+.2f} · %{customdata[2]}"
                       "<br>%{customdata[3]} news<extra></extra>"))
-    fig.add_trace(go.Scatter(
-        x=x, y=[w.get("hrc_mumbai") for w in weeks], name="HRC Mumbai (INR/t)", yaxis="y2", mode="lines+markers",
-        line=dict(color=theme.PRIMARY, width=2.5), marker=dict(size=5),
-        hovertemplate="HRC Mumbai INR %{y:,.0f}/t<extra></extra>"))
+    has_px = any(w.get("hrc_mumbai") for w in weeks)
+    if has_px:
+        fig.add_trace(go.Scatter(
+            x=x, y=[w.get("hrc_mumbai") for w in weeks], name="HRC Mumbai (INR/t)", yaxis="y2", mode="lines+markers",
+            line=dict(color=theme.PRIMARY, width=2.5), marker=dict(size=5),
+            hovertemplate="HRC Mumbai INR %{y:,.0f}/t<extra></extra>"))
     for y in (t, -t):
         fig.add_hline(y=y, line=dict(color="#94a3b8", width=1, dash="dot"))
     _style_fig(fig, height=380, money=False)
@@ -2261,7 +2263,7 @@ def sentiment_chart(weeks, sel, t):
     # Explicit ticks: plotly's auto ticks drifted (0 rendered as -8.88e-17) and tickformat wasn't applied.
     ticks = [round(i * 0.2, 2) for i in range(-5, 6) if abs(i * 0.2) <= lim + 1e-9]
     fig.update_layout(
-        bargap=0.25, showlegend=True,
+        bargap=0.25, showlegend=has_px,
         yaxis=dict(range=[-lim, lim], tickvals=ticks, ticktext=[f"{v:+.2f}" if v else "0.00" for v in ticks],
                    zeroline=True, zerolinecolor="#cbd5e1",
                    title_text="Net sentiment", title_font=dict(size=11, color="#64748b")),
@@ -2287,29 +2289,59 @@ def _headline_list(items, title, color):
     st.markdown("".join(rows), unsafe_allow_html=True)
 
 
+# Product tabs of the Sentiment page -> (location label, commodity key in the meter file's `commodities`).
+# Keys come from forecast_pipeline/commodities.csv; the meter is written by rationale/sentiment.py meter.
+SENT_PRODUCTS = {
+    "HRC": [("Mumbai", "hrc")],
+    "HR Plate": [("Mumbai 5-10mm (HSM)", "hr_plate"), ("Mumbai 20-40mm", "hr_plate_20_40mm")],
+    "Rebar": [("BF Mumbai", "rebar_bf_mumbai"), ("IF Mumbai", "rebar_if_mumbai"),
+              ("BF Chennai", "rebar_bf_chennai"), ("IF Chennai", "rebar_if_chennai"),
+              ("IF Raipur", "rebar_if_raipur"), ("IF Durgapur", "rebar_if_durgapur"),
+              ("IF Delhi", "rebar_if_delhi")],
+    "Structure": [("IF Raipur 150x150", "structure"), ("BF Raipur 50x50x6", "structure_raipur_bf"),
+                  ("IF Mumbai 75x75", "structure_mumbai_if"), ("BF Mumbai 50x50x6", "structure_mumbai_bf")],
+}
+
+
 def page_sentiment():
     if "Sentiment Meter" not in theme.profile_for(user["role"])["pages"]:
         st.error("This page is not enabled for your role.")
         theme.footer()
         return
-    data = dl.load_sentiment_meter()
-    if not data or not data.get("weeks"):
-        st.info(f"No sentiment data found (`{dl.SENTIMENT_REL}` in the data repo) — run `python hrc_sentiment.py` "
-                "in the sentiment project and push the file.", icon=":material/info:")
+    meter = dl.load_sentiment_meter()
+    if not meter or not meter.get("weeks"):
+        st.info(f"No sentiment data found (`{dl.SENTIMENT_REL}` in the data repo) — run "
+                "`python -m rationale.sentiment meter` in forecast_pipeline and push the file.",
+                icon=":material/info:")
         theme.footer()
         return
     st.markdown(SENT_CSS, unsafe_allow_html=True)
+    per = meter.get("commodities") or {}
+    pcol, lcol = st.columns([2, 1], gap="large")
+    with pcol:
+        product = st.segmented_control("Product", list(SENT_PRODUCTS), default="HRC", key="sent_product") or "HRC"
+    locs = [(lab, k) for lab, k in SENT_PRODUCTS[product] if k == "hrc" or per.get(k, {}).get("weeks")]
+    with lcol:
+        loc = (st.selectbox("Location / route", [lab for lab, _ in locs], key=f"sent_loc_{product}")
+               if len(locs) > 1 else locs[0][0] if locs else None)
+    if loc is None:
+        st.info(f"No scored {product} news yet.", icon=":material/info:")
+        theme.footer()
+        return
+    key = dict(locs)[loc]
+    data = meter if key == "hrc" else per[key]
+    name = product if len(SENT_PRODUCTS[product]) == 1 else f"{product} {loc}"
     weeks, t = data["weeks"], data["net_threshold"]
-    st.markdown(f"## {data['market']} market sentiment — {data['year']}")
-    st.caption(f"Every {data['market']} news item on BigMint is scored by two local LLMs for its likely effect on "
-               f"{data['market']} prices. A week's net score is the average P(positive) − P(negative): above "
-               f"+{t:g} is Positive, below −{t:g} Negative, otherwise Neutral. News up to {data['last_news']}.")
+    st.markdown(f"## {name} market sentiment — {data['year']}")
+    st.caption(f"Every BigMint news item relevant to {name} is scored from −1 (bearish) to +1 (bullish) for its "
+               f"likely effect on that price. A week's net score is the average of those scores: above +{t:g} is "
+               f"Positive, below −{t:g} Negative, otherwise Neutral. News up to {data['last_news']}.")
 
     newest_first = weeks[::-1]
     labels = [f"Week {w['week']} ({_short_range(w['start'], w['end'])})" for w in newest_first]
     gcol, mcol = st.columns([2.1, 1], gap="large")
     with mcol:
-        w = newest_first[labels.index(st.selectbox("Week", labels, key="sent_week"))]
+        w = newest_first[labels.index(st.selectbox("Week", labels, key=f"sent_week_{key}"))]
         sentiment_gauge(w["net"], t)
         st.markdown(f"<div class='bm-sent-verdict'><b style='color:{SENT_COLORS[w['verdict']]}'>{w['verdict']}</b>"
                     f"<br>{w['count']} news &middot; avg P(pos) {w['pos']:.0%} &middot; avg P(neg) {w['neg']:.0%}</div>",
