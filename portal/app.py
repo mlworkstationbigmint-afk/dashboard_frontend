@@ -2289,18 +2289,10 @@ def _headline_list(items, title, color):
     st.markdown("".join(rows), unsafe_allow_html=True)
 
 
-# Product tabs of the Sentiment page -> (location label, commodity key in the meter file's `commodities`).
-# Keys come from forecast_pipeline/commodities.csv; the meter is written by rationale/sentiment.py meter.
-SENT_PRODUCTS = {
-    "HRC": [("Mumbai", "hrc")],
-    "HR Plate": [("Mumbai 5-10mm (HSM)", "hr_plate"), ("Mumbai 20-40mm", "hr_plate_20_40mm")],
-    "Rebar": [("BF Mumbai", "rebar_bf_mumbai"), ("IF Mumbai", "rebar_if_mumbai"),
-              ("BF Chennai", "rebar_bf_chennai"), ("IF Chennai", "rebar_if_chennai"),
-              ("IF Raipur", "rebar_if_raipur"), ("IF Durgapur", "rebar_if_durgapur"),
-              ("IF Delhi", "rebar_if_delhi")],
-    "Structure": [("IF Raipur 150x150", "structure"), ("BF Raipur 50x50x6", "structure_raipur_bf"),
-                  ("IF Mumbai 75x75", "structure_mumbai_if"), ("BF Mumbai 50x50x6", "structure_mumbai_bf")],
-}
+# Product tabs of the Sentiment page -> meter key. HRC is the file's top level; the others are the
+# combined product meters in `commodities` (every grade and location as one, written by
+# forecast_pipeline rationale/sentiment.py meter, PRODUCTS there).
+SENT_PRODUCTS = {"HRC": "hrc", "HR Plate": "hr_plate_all", "Rebar": "rebar_all", "Structure": "structure_all"}
 
 
 def page_sentiment():
@@ -2317,23 +2309,17 @@ def page_sentiment():
         return
     st.markdown(SENT_CSS, unsafe_allow_html=True)
     per = meter.get("commodities") or {}
-    pcol, lcol = st.columns([2, 1], gap="large")
-    with pcol:
-        product = st.segmented_control("Product", list(SENT_PRODUCTS), default="HRC", key="sent_product") or "HRC"
-    locs = [(lab, k) for lab, k in SENT_PRODUCTS[product] if k == "hrc" or per.get(k, {}).get("weeks")]
-    with lcol:
-        loc = (st.selectbox("Location / route", [lab for lab, _ in locs], key=f"sent_loc_{product}")
-               if len(locs) > 1 else locs[0][0] if locs else None)
-    if loc is None:
+    product = st.segmented_control("Product", list(SENT_PRODUCTS), default="HRC", key="sent_product") or "HRC"
+    key = SENT_PRODUCTS[product]
+    data = meter if key == "hrc" else per.get(key)
+    if not data or not data.get("weeks"):
         st.info(f"No scored {product} news yet.", icon=":material/info:")
         theme.footer()
         return
-    key = dict(locs)[loc]
-    data = meter if key == "hrc" else per[key]
-    name = product if len(SENT_PRODUCTS[product]) == 1 else f"{product} {loc}"
+    name = product
     weeks, t = data["weeks"], data["net_threshold"]
     st.markdown(f"## {name} market sentiment — {data['year']}")
-    st.caption(f"Every BigMint news item relevant to {name} is scored from −1 (bearish) to +1 (bullish) for its "
+    st.caption(f"Every BigMint news item relevant to {name} (all grades and locations) is scored from −1 (bearish) to +1 (bullish) for its "
                f"likely effect on that price. A week's net score is the average of those scores: above +{t:g} is "
                f"Positive, below −{t:g} Negative, otherwise Neutral. News up to {data['last_news']}.")
 
