@@ -956,12 +956,11 @@ def page_home():
     theme.footer()
 
 
-# Per-product forecast rationales (Momentum / Call / Rationale), keyed by the product name as in
+# Per-product forecast rationales (Holding up / Pulling down / Net), keyed by the product name as in
 # dl.STEEL_PRODUCTS. Products without an entry fall back to "_default".
-# Written against forecast_forward.xlsx as of the 2026-09-27 actual (12-week path to 2026-12-20,
-# weeks 4-12 capped at the median historical h-week move), BigMint's Sep-Nov 2026 monthly forecast
-# rationale 15-Sep re-update (market cutoff 16 Sep 2026) and weekly_master_sheet driver levels to the
-# 2026-09-27 week. Refresh the quoted levels whenever the forward file rolls to a new week.
+# Written 2026-12-28 against forecast_forward.xlsx as of the 2026-12-27 actual (12-week path to 2027-03-21),
+# steeladmin weekly prices, landed_costs.xlsx and BigMint insights of 15-28 Dec 2026.
+# Refresh the text whenever the forward file rolls to a new week.
 RATIONALES = {
     "_default": (
         "<b>Demand</b> &mdash; <i>placeholder.</i> End-use demand drivers (construction, auto, infra "
@@ -973,142 +972,82 @@ RATIONALES = {
         "<b>Net view</b> &mdash; <i>placeholder.</i> How the above nets out into the 12-week direction shown above."
     ),
     "HRC": (
-        "<b>₹63,700 &rarr; holds ~₹64,100 for a month, climbs to ₹65,900.</b><br>"
-        "<b>Holding up</b> &mdash; Replacement cost. BigMint's premium hard coking coal index hit a record "
-        "$306/t CNF Paradip on 11 September, met coke CNF east coast reached $322/t in the latest week, and "
-        "BF-grade coke ex-Jajpur touched ₹41,500/t, a near three-and-a-half-year high. Distribution stocks ran "
-        "at ~70% of normal through mid-September and mills kept dispatches controlled.<br>"
-        "<b>Pulling down</b> &mdash; Import parity. BigMint's 8 September build-up put landed FTA coil at "
-        "₹64,900/t and non-FTA at ₹66,000/t on a $510/t Rizhao FOB that is still $510/t, so the top of this "
-        "path meets arriving cargo. Black Sea offers are ₹1,500/t lower in two weeks, Australian coal FOB has "
-        "eased to $235/t from $245/t, and the latest week was the first weekly fall in eight.<br>"
-        "<b>Net</b> &mdash; Up ₹2,200 over 12 weeks, a typical three-month move. Cost supports the direction; "
-        "parity limits how far it runs."
+        "<b>₹62,850 &rarr; eases to ₹62,100 by wk4 and ₹61,000 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Costs and patchy supply. Premium coking coal rose $6/t to $259/t FOB Australia in the latest week, BF-grade met coke is steady at ₹43,500/t ex-Jajpur, and some brands and sizes are short. BigMint's 28 December report also sees a good chance of a gradual price recovery in January-March.<br>"
+        "<b>Pulling down</b> &mdash; Weak buying. Mumbai coil has fallen five weeks in a row, by ₹1,150/t in all, and stocks were estimated at 25-30 days on 21 December. Chinese export prices (FOB Rizhao) have slipped to $485/t from $510/t in early October, which puts landed Chinese coil at ₹58,150/t, ₹4,700/t below Mumbai.<br>"
+        "<b>Net</b> &mdash; Down ₹1,850 over 12 weeks. Need-based buying and cheaper imports outweigh firm costs."
     ),
     "HR Plate": (
-        "<b>₹64,200 &rarr; ₹65,050 by wk4, climbs to ₹66,650.</b><br>"
-        "<b>Holding up</b> &mdash; Plate is still outrunning coil: it rose ₹500/t in the latest week while HRC "
-        "slipped ₹200/t, leaving a ₹500/t premium against ₹150/t for September to mid-month. Mills were filling "
-        "only ~80% of ordered volumes in early September with order books closed for about two and a half "
-        "months, and the same record coal and coke costs sit under both products.<br>"
-        "<b>Pulling down</b> &mdash; Plate and coil come off the same slab (0.99 correlation), so coil's "
-        "import-parity ceiling of ₹64,900-66,000/t caps plate too. Finished-flat imports at 0.29 mnt in August "
-        "are 107% higher over six months, China supplies ~79% of plate arrivals, and only 3 of the last 10 "
-        "Novembers rose.<br>"
-        "<b>Net</b> &mdash; Up ₹2,450 over 12 weeks, ending ~₹750/t above coil. The near-term tightness is "
-        "documented; the late climb assumes coil keeps rising."
+        "<b>₹64,000 &rarr; ₹64,200 in wk1, then eases to ₹63,550 by wk4 and ₹62,150 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Plate rose ₹400/t in the latest week after three weekly falls, while coil slipped ₹100/t. BigMint links the rise to better buying interest and low stocks in north India. Plate now sells ₹1,150/t above coil, up from ₹650/t a week earlier.<br>"
+        "<b>Pulling down</b> &mdash; The rise was not a demand recovery: buyers are still covering immediate needs, and imported plate is available in the domestic market. Landed Chinese plate costs ₹63,650/t, only ₹350/t below Mumbai. Coil, which plate usually follows, is also forecast to fall.<br>"
+        "<b>Net</b> &mdash; Down ₹1,850 over 12 weeks, ending ₹1,150/t above coil, the same gap as today."
     ),
     "Rebar BF Mumbai": (
-        "<b>₹62,100 &rarr; ₹63,150 by wk2, levels off at ₹66,300 from wk10.</b><br>"
-        "<b>Holding up</b> &mdash; Supply. Tier-1 output fell in July (Tata Steel -13% y-o-y, JSW -8%) on "
-        "maintenance downtime, some mills stopped taking fresh project bookings, and BigMint described BF "
-        "inventories as critically low on 11 September. Record coking coal and three-year-high met coke have "
-        "carried the price up ₹13,800/t since late July.<br>"
-        "<b>Pulling down</b> &mdash; The BF-over-IF premium in Mumbai is now ₹10,200/t, up from ~₹8,600/t on "
-        "11 September, and induction rebar supplies roughly two-thirds of the Indian market &mdash; at this gap "
-        "demand migrates. BigMint also expects BF production to normalise from October.<br>"
-        "<b>Net</b> &mdash; Up ₹4,200 over 12 weeks, the largest move in the set but a fraction of the last "
-        "nine weeks' pace, and flat through December."
+        "<b>₹58,500 &rarr; ₹58,800 in wk1, then broadly flat, ending at ₹58,500.</b><br>"
+        "<b>Holding up</b> &mdash; The fall has paused: BigMint's 28 December report has Mumbai stable at ₹58,500/t. BF rebar now costs ₹5,880/t more than IF, against ₹12,960/t in early November, so it competes better. Mill stocks cover only about seven days of sales.<br>"
+        "<b>Pulling down</b> &mdash; The price has fallen nine weeks in a row, by ₹6,450/t since the week of 19 October. Stocks at six producers rose 79,000 t to 253,000 t in November while sales fell 6.3%, and no major maintenance shutdowns are planned, so supply should stay smooth.<br>"
+        "<b>Net</b> &mdash; Flat over 12 weeks. The smaller gap over IF rebar supports the price, but rising mill stocks leave little room for a rebound."
+    ),
+    "Rebar BF Chennai": (
+        "<b>₹58,600 &rarr; holds to wk4, then slips to ₹58,000 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; BF rebar in Chennai now costs ₹6,840/t more than IF, against ₹13,160/t in early November, and IF prices are rising with billet and scrap. On 19 December BigMint expected BF rebar to stay stable to firm in the near term.<br>"
+        "<b>Pulling down</b> &mdash; Chennai has fallen faster than Mumbai: ₹3,150/t in two weeks and ₹7,150/t since the week of 19 October. South Indian markets were carrying 20-25 days of stock on 21 December, so buyers are in no hurry.<br>"
+        "<b>Net</b> &mdash; Down ₹600 over 12 weeks. The sharp correction slows, but high regional stocks prevent a recovery."
     ),
     "Rebar IF Mumbai": (
-        "<b>₹51,900 &rarr; dips to ₹50,950 (wk2), recovers to ₹54,350.</b><br>"
-        "<b>Holding up</b> &mdash; Metallics. Mumbai HMS scrap is at ₹36,500/t, up ₹2,850/t since mid-August "
-        "and correlating 0.91 with the price, and imported scrap has firmed to $404/t CFR Turkey. With BF rebar "
-        "₹10,200/t dearer, price-sensitive construction buying has every reason to switch to induction "
-        "material, and Mumbai property registrations hit a fourteen-year August high.<br>"
-        "<b>Pulling down</b> &mdash; The latest week fell ₹450/t, the first drop in nine weeks, as buyers "
-        "resisted at higher levels. Raipur sponge has eased to ₹28,350/t from ₹29,125/t at end-August, and "
-        "BigMint's mid-September monthly view had October ~4% lower.<br>"
-        "<b>Net</b> &mdash; A short dip, then up ₹2,450 by week 12. The dip is evidenced; the recovery leans "
-        "on the BF-IF gap pulling demand across."
+        "<b>₹52,620 &rarr; climbs to ₹54,100 by wk4 and levels off near ₹55,200 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Costs. Since the end of November Mumbai billet is up ₹2,050/t to ₹47,280/t and scrap is up ₹1,175/t to ₹36,750/t, with scrap short in western India. Rebar has risen three weeks in a row, by ₹2,900/t.<br>"
+        "<b>Pulling down</b> &mdash; Buyers are resisting higher offers. On 19 December mills had 3-5 days of orders against 12-15 days of stock, and water-use curbs at Maharashtra construction sites were slowing some projects. Landed Chinese rebar, at ₹52,900/t, is below this path from wk2.<br>"
+        "<b>Net</b> &mdash; Up ₹2,580 over 12 weeks, more than half of it in the first four. Costs drive the rise; buyer resistance and imports limit it."
     ),
     "Rebar IF Raipur": (
-        "<b>₹47,750 &rarr; holds ₹47,400-47,600 to wk5, climbs to ₹50,450.</b><br>"
-        "<b>Holding up</b> &mdash; The steepest energy cost in the country: 5,000 GCV domestic coal reached "
-        "₹8,000/t and washed coal ₹8,300/t FOR Raipur by mid-September, against ₹5,650/t ex-Bilaspur in July, "
-        "and PELLEX is at ₹11,000/t. The Raipur billet index is steady at ₹44,250/t and the rebar-over-billet "
-        "margin has reopened to ₹3,450/t from ₹2,480/t at mid-September, so re-rollers are no longer squeezed "
-        "into cutting price.<br>"
-        "<b>Pulling down</b> &mdash; Sponge is easing (₹28,350/t, from ₹29,125/t at end-August) and Raipur has "
-        "already recovered 19% from its July low. Seasonally this is the weak window: only 4 of the last 10 "
-        "Octobers and 4 of the last 10 Novembers rose.<br>"
-        "<b>Net</b> &mdash; A five-week hold, then up ₹2,700 by week 12 &mdash; back-loaded, against a weak "
-        "seasonal record."
+        "<b>₹47,120 &rarr; ₹48,350 by wk4 and ₹48,950 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Higher input costs. Since the end of November the Raipur billet index is up ₹2,065/t to ₹43,840/t and sponge iron is up ₹1,060/t to ₹29,650/t. Washed coal is steady at ₹9,250/t FOR Raipur.<br>"
+        "<b>Pulling down</b> &mdash; The rally is losing pace: rebar gained only ₹53/t in the latest week while billet rose ₹323/t, so mills are absorbing part of the cost. Buyers are resisting higher offers and mills are mainly delivering earlier orders.<br>"
+        "<b>Net</b> &mdash; Up ₹1,830 over 12 weeks, two-thirds of it by wk4, as mills pass on higher billet costs."
+    ),
+    "Rebar IF Chennai": (
+        "<b>₹51,760 &rarr; ₹52,650 by wk4 and ₹53,800 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Mills need higher prices. Since the end of November Chennai billet is up ₹2,970/t to ₹47,700/t but rebar only ₹890/t, which cuts the rebar-over-billet margin to ₹4,060/t from ₹6,130/t. Scrap also rose ₹300/t in the latest week, to ₹35,500/t, on tight supply.<br>"
+        "<b>Pulling down</b> &mdash; South Indian markets were carrying 20-25 days of stock on 21 December. BF rebar in Chennai has dropped to ₹6,840/t above IF, from ₹13,160/t in early November, so it competes harder for the same buyers.<br>"
+        "<b>Net</b> &mdash; Up ₹2,040 over 12 weeks, as mills recover their margin gradually."
     ),
     "Structure (IF Raipur)": (
-        "<b>₹53,550 &rarr; eases to ₹53,100 (wk4), rises to ₹55,800.</b><br>"
-        "<b>Holding up</b> &mdash; The Raipur cost stack (domestic coal ₹8,000/t, PELLEX ₹11,000/t, billet "
-        "₹44,250/t) plus a project-led order book: bookings were described as supportive on a robust "
-        "infrastructure pipeline, and section-intensive transmission and industrial work executes after the "
-        "monsoon. The angle printed ₹53,800/t the week before last, its highest since April 2023.<br>"
-        "<b>Pulling down</b> &mdash; Rebar has caught up: the structure-over-rebar premium has narrowed to "
-        "₹5,800/t from ₹7,263/t at mid-September, the latest week eased ~₹250/t, and project buyers can wait. "
-        "November is the weakest month on record here &mdash; only 2 up-years in 10.<br>"
-        "<b>Net</b> &mdash; A soft first month, then up ₹2,250 by week 12. The cost floor is solid; the late "
-        "climb runs against the November record."
+        "<b>₹53,100 &rarr; ₹53,500 by wk4 and ₹53,800 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Raipur billet is up ₹2,065/t since the end of November, to ₹43,840/t. BigMint's structural steel index gained 0.5% in the week to 26 December, and 150 mm channel rose ₹300/t to ₹48,800-49,300/t ex-Raipur.<br>"
+        "<b>Pulling down</b> &mdash; Angle has not followed: it slipped ₹83/t in the latest week while billet rose ₹323/t. Buying is limited to immediate needs, and pollution curbs (GRAP) are restricting construction in Delhi-NCR.<br>"
+        "<b>Net</b> &mdash; Up ₹700 over 12 weeks. Higher billet costs feed through slowly because demand is weak."
     ),
     "HRC Mundra": (
-        "<b>₹64,150 &rarr; holds ~₹64,550 for a month, climbs to ₹66,350.</b><br>"
-        "<b>Holding up</b> &mdash; Record coking coal ($306/t CNF Paradip on 11 September) and met coke at "
-        "$322/t CNF east coast floor coil cost, and mills are still allocating rather than chasing volume. "
-        "Locally, Kutch absorbs coil through the Khavda renewable park (15.5 GW built of 37.35 GW planned) and "
-        "continuing Mundra port and SEZ capex.<br>"
-        "<b>Pulling down</b> &mdash; Mundra is a first-landfall import gateway, and at these levels landed coil "
-        "(₹64,900/t FTA, ₹66,000/t non-FTA on BigMint's 8 September build-up, with Rizhao still $510/t FOB) is "
-        "within reach. Black Sea offers are ₹1,500/t lower in two weeks, and AM/NS Hazira's 9&rarr;15 mt "
-        "expansion keeps Gujarat structurally long flats.<br>"
-        "<b>Net</b> &mdash; Up ₹2,200 over 12 weeks. Cost carries the direction; arriving cargo sets the "
-        "ceiling."
+        "<b>₹63,300 &rarr; eases to ₹62,550 by wk4 and ₹61,450 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; The same cost support as Mumbai: premium coking coal is up $6/t to $259/t FOB Australia, and BF-grade met coke is steady at ₹37,000/t ex-Gandhidham, close to Mundra.<br>"
+        "<b>Pulling down</b> &mdash; Imports. Landed Chinese coil, at ₹58,150/t, is ₹5,150/t below the Mundra price. Bulk HRC imports into India reached 49,025 t by 18 December, with 9,260 t more due by early January, although much of this is long-term contract supply from South Korea and Japan.<br>"
+        "<b>Net</b> &mdash; Down ₹1,850 over 12 weeks. This forecast is the Mumbai price plus a fixed ₹450/t, so it moves with Mumbai."
     ),
     "HR Plate Mundra": (
-        "<b>₹64,950 &rarr; ₹65,800 by wk4, climbs to ₹67,400.</b><br>"
-        "<b>Holding up</b> &mdash; Plate is outrunning coil, up ₹500/t in the latest week while coil slipped. "
-        "BigMint's 20-40mm benchmark held ₹63,900/t ex-Mumbai through early September, mills were filling only "
-        "~80% of ordered volumes with order books closed for ~2.5 months, and heavy plate is the fabrication "
-        "grade that Kutch's transmission, wind-tower and port work consumes.<br>"
-        "<b>Pulling down</b> &mdash; Finished-flat imports at 0.29 mnt in August are 107% higher over six "
-        "months, China supplies ~79% of plate arrivals, and Mundra sees that cargo first. Only 3 of the last "
-        "10 Novembers rose for plate.<br>"
-        "<b>Net</b> &mdash; Up ₹2,450 over 12 weeks. DMISP melt-and-pour rules on HS 7208-7212 support "
-        "domestic realisations in publicly funded work."
+        "<b>₹64,750 &rarr; ₹64,950 in wk1, then eases to ₹64,300 by wk4 and ₹62,900 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Plate is firmer than coil: Mumbai plate rose ₹400/t in the latest week on better buying interest and low stocks in north India, while coil slipped ₹100/t.<br>"
+        "<b>Pulling down</b> &mdash; Landed Chinese plate, at ₹63,650/t, is ₹1,100/t below the Mundra price, and imported plate is already available in the domestic market. Buyers are still covering only immediate needs.<br>"
+        "<b>Net</b> &mdash; Down ₹1,850 over 12 weeks. This forecast is the Mumbai price plus a fixed ₹750/t, so it moves with Mumbai."
     ),
     "Rebar BF Mundra": (
-        "<b>₹64,300 &rarr; ₹65,400 by wk2, levels off at ₹68,500 from wk10.</b><br>"
-        "<b>Holding up</b> &mdash; Tier-1 supply is short: July output fell (Tata Steel -13% y-o-y, JSW -8%), "
-        "mills on maintenance stopped taking fresh project bookings, and BigMint described BF inventories as "
-        "critically low on 11 September. Coking coal at a record $306/t CNF Paradip keeps the cost floor "
-        "rising, and Kutch's renewable, transmission and port pipeline is the firmest regional demand in the "
-        "set.<br>"
-        "<b>Pulling down</b> &mdash; Delivered Kutch, BF now sits ~₹8,900/t over IF; at that gap "
-        "price-sensitive buyers switch to induction material. BigMint expects BF production to normalise from "
-        "October.<br>"
-        "<b>Net</b> &mdash; Up ₹4,200 over 12 weeks, flat through December. A coal turn is the downside; the "
-        "Kutch project pipeline is the upside."
+        "<b>₹60,600 &rarr; ₹60,900 in wk1, then broadly flat, ending at ₹60,600.</b><br>"
+        "<b>Holding up</b> &mdash; Mumbai BF rebar, which sets this price, was stable in BigMint's 28 December report. Its gap over IF rebar has narrowed to ₹5,880/t from ₹12,960/t in early November, so BF rebar competes better.<br>"
+        "<b>Pulling down</b> &mdash; Mumbai BF rebar had fallen nine weeks in a row, by ₹6,450/t. Stocks at six producers rose 79,000 t to 253,000 t in November, and no major maintenance shutdowns are planned.<br>"
+        "<b>Net</b> &mdash; Flat over 12 weeks. This forecast is the Mumbai price plus a fixed 3.55%, so it moves with Mumbai."
     ),
     "Rebar IF Mundra": (
-        "<b>₹55,400 &rarr; dips to ₹54,400 (wk2), recovers to ₹57,850.</b><br>"
-        "<b>Holding up</b> &mdash; Kutch has no induction capacity, so every tonne is railed in from Mumbai "
-        "and central India and freight sets the delivered floor. Metallics remain firm: Mumbai HMS scrap at "
-        "₹36,500/t, up ₹2,850/t since mid-August, and imported scrap at $404/t CFR Turkey. With BF rebar "
-        "~₹8,900/t dearer delivered, induction material is the obvious substitute for price-sensitive "
-        "construction.<br>"
-        "<b>Pulling down</b> &mdash; West-coast induction rebar fell ₹450/t in the latest week, its first drop "
-        "in nine weeks, as buyers resisted at higher levels, and Raipur sponge has eased to ₹28,350/t from "
-        "₹29,125/t.<br>"
-        "<b>Net</b> &mdash; A short dip, then up ₹2,400 by week 12. The delivered premium widens if road and "
-        "rail costs rise."
+        "<b>₹56,150 &rarr; climbs to ₹57,700 by wk4 and levels off near ₹58,750 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Mumbai IF rebar, which sets this price, has risen ₹2,900/t in three weeks on dearer billet and a scrap shortage in western India.<br>"
+        "<b>Pulling down</b> &mdash; Imported scrap is getting cheaper: HMS 80:20 was booked at $367/t CFR Mundra in the week to 26 December, against $380/t a week earlier. Landed Chinese rebar, at ₹52,900/t, is ₹3,250/t below the Mundra price, and buyers are resisting higher offers.<br>"
+        "<b>Net</b> &mdash; Up about ₹2,600 over 12 weeks. This forecast is the Mumbai price plus a fixed 6.74%, so it moves with Mumbai."
     ),
     "Structure Mundra": (
-        "<b>₹54,850 &rarr; eases to ₹54,400 (wk4), rises to ₹57,100.</b><br>"
-        "<b>Holding up</b> &mdash; Central India's cost floor (domestic coal ₹8,000/t, washed ₹8,300/t FOR "
-        "Raipur, PELLEX ₹11,000/t) meets the most section-intensive demand in the country at this end: the "
-        "Khavda park's 37.35 GW plan (15.5 GW built, Kutch wind alone 8.2 GW), transmission awards including "
-        "Adani Energy Solutions' ₹4,700 cr Satara project, and continuing Mundra port and SEZ work.<br>"
-        "<b>Pulling down</b> &mdash; Project buyers can defer, and the structure-over-rebar premium in Raipur "
-        "has narrowed to ₹5,800/t from ₹7,263/t at mid-September as rebar caught up. The latest week eased "
-        "~₹250/t.<br>"
-        "<b>Net</b> &mdash; A soft first month, then up ₹2,250. Best-supported demand story of the eleven; the "
-        "risk is seasonal &mdash; only 2 of the last 10 Novembers rose."
+        "<b>₹54,400 &rarr; ₹54,800 by wk4 and ₹55,100 by wk12.</b><br>"
+        "<b>Holding up</b> &mdash; Raipur structure, which sets this price, has cost support: Raipur billet is up ₹2,065/t since the end of November, and BigMint's structural steel index gained 0.5% in the week to 26 December.<br>"
+        "<b>Pulling down</b> &mdash; Raipur angle slipped ₹83/t in the latest week while billet rose ₹323/t, so buyers are not yet accepting the full cost increase. Buying is limited to immediate needs.<br>"
+        "<b>Net</b> &mdash; Up ₹700 over 12 weeks. This forecast is the Raipur price plus a fixed ₹1,300/t, so it moves with Raipur."
     ),
 }
 
